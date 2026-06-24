@@ -48,19 +48,30 @@ export default function ReviewsSection({ propertyId, eligibleBookingId }: Review
   const [error, setError] = useState('');
 
   useEffect(() => {
+    let active = true;
+
     if (!hasSupabaseConfig) {
       setReviews([]);
       setLoading(false);
       return;
     }
 
-    supabase
-      .from('property_reviews')
-      .select('*, profiles(full_name)')
-      .eq('property_id', propertyId)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => { setReviews(data || []); setLoading(false); })
-      .catch(() => setLoading(false));
+    async function fetchReviews() {
+      try {
+        const { data } = await supabase
+          .from('property_reviews')
+          .select('*, profiles(full_name)')
+          .eq('property_id', propertyId)
+          .order('created_at', { ascending: false });
+
+        if (active) setReviews(data || []);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchReviews();
+    return () => { active = false; };
   }, [propertyId, submitted]);
 
   const avg = reviews.length

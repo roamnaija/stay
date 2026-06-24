@@ -63,6 +63,7 @@ export default function PropertyDetail() {
 
   useEffect(() => {
     if (!id) return;
+    let active = true;
 
     const sampleProperty = SAMPLE_PROPERTIES.find(item => item.id === id);
     if (!hasSupabaseConfig) {
@@ -71,20 +72,25 @@ export default function PropertyDetail() {
       return;
     }
 
-    supabase
-      .from('properties')
-      .select('*, profiles(full_name, host_tier, total_guests_received)')
-      .eq('id', id)
-      .eq('status', 'approved')
-      .maybeSingle()
-      .then(({ data }) => {
-        setProperty(data || sampleProperty || null);
-        setLoading(false);
-      })
-      .catch(() => {
-        setProperty(sampleProperty || null);
-        setLoading(false);
-      });
+    async function fetchProperty() {
+      try {
+        const { data } = await supabase
+          .from('properties')
+          .select('*, profiles(full_name, host_tier, total_guests_received)')
+          .eq('id', id)
+          .eq('status', 'approved')
+          .maybeSingle();
+
+        if (active) setProperty(data || sampleProperty || null);
+      } catch {
+        if (active) setProperty(sampleProperty || null);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    fetchProperty();
+    return () => { active = false; };
   }, [id]);
 
   // Check if logged-in user has a completed booking they can review
@@ -117,6 +123,8 @@ export default function PropertyDetail() {
   };
 
   const handleBookNow = async () => {
+    if (!property) return;
+
     const err = validateBooking();
     if (err) { setBookingError(err); return; }
     setBookingError('');
